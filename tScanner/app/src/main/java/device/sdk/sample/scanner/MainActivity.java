@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.Log;
@@ -102,10 +101,6 @@ public class MainActivity extends Activity {
         setContentView(R.layout.main_activity);
 
         mContext = this;
-        if(!isPMModel())
-        {
-            return;
-        }
 
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
 
@@ -319,11 +314,6 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
 
-        if(!isPMModel())
-        {
-            return;
-        }
-
         mWaitDialog = ProgressDialog.show(mContext, "", getString(R.string.msg_wait), true);
         mHandler.postDelayed(mStartOnResume, 1000);
         IntentFilter filter = new IntentFilter();
@@ -334,11 +324,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if(!isPMModel())
-        {
-            super.onPause();
-            return;
-        }
         if (mScanner != null) {
             mScanner.aDecodeSetResultType(mBackupResultType);
             mScanner.aUnregisterDecodeStateCallback(mStateCallback);
@@ -354,13 +339,5 @@ public class MainActivity extends Activity {
         }
         mScanner = null;
         super.onDestroy();
-    }
-
-    private boolean isPMModel()
-    {
-        if(Build.MODEL.startsWith(("PM")))
-            return true;
-        else
-            return false;
     }
 }
