@@ -13,6 +13,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.AsyncTask;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.util.Log;
@@ -90,6 +91,10 @@ public class tPreviewActivity extends Activity {
     };
 
     private void checkPermission(){
+        // Android 13 or higher denies this permission at once, and saving to Pictures does not need it.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return;
+        }
         if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 0);
         }
@@ -143,19 +148,43 @@ public class tPreviewActivity extends Activity {
                 case ScanConst.ScannerType.DCD_MODULE_TYPE_N6703:
                 case ScanConst.ScannerType.DCD_MODULE_TYPE_N3601:
                 case ScanConst.ScannerType.DCD_MODULE_TYPE_N3603:
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_EX30:
                 case ScanConst.ScannerType.DCD_MODULE_TYPE_N2600:
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_N5703:
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_S0703:
                     mPreviewWidth = 640;
                     mPreviewHeight = 400;
                     mRawSize = mPreviewWidth * mPreviewHeight;
                     break;
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_N4603:
+                    mPreviewWidth = 320;
+                    mPreviewHeight = 240;
+                    mRawSize = mPreviewWidth * mPreviewHeight;
+                    break;
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_N6803:
+                    mPreviewWidth = 960;
+                    mPreviewHeight = 400;
+                    mRawSize = mPreviewWidth * mPreviewHeight;
+                    break;
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_E3140:
+                    mPreviewWidth = 1280;
+                    mPreviewHeight = 800;
+                    mRawSize = mPreviewWidth * mPreviewHeight;
+                    break;
+                // These scanners send JPEG data, so the preview size stays 0.
                 case ScanConst.ScannerType.DCD_MODULE_TYPE_SE4710:
                 case ScanConst.ScannerType.DCD_MODULE_TYPE_SE4750:
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_SE4100:
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_SE4720:
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_SE4770:
+                case ScanConst.ScannerType.DCD_MODULE_TYPE_SE5500:
                     mRawSize = 256 * 256 + 256;
                     break;
                 default:
                     Toast.makeText(mContext,
                             "This device does not support 2D decode function.",
                             Toast.LENGTH_LONG).show();
+                    finish();
                     return;
             }
         }
@@ -347,32 +376,17 @@ public class tPreviewActivity extends Activity {
         try {
             float degrees = 0;
             FileOutputStream out = new FileOutputStream(savePath);
-            switch (mScannerType) {
-                case ScanConst.ScannerType.DCD_MODULE_TYPE_N5600:
-                case ScanConst.ScannerType.DCD_MODULE_TYPE_N5603:
-                case ScanConst.ScannerType.DCD_MODULE_TYPE_N6603:
-                case ScanConst.ScannerType.DCD_MODULE_TYPE_N6703:
-                case ScanConst.ScannerType.DCD_MODULE_TYPE_N3601:
-                case ScanConst.ScannerType.DCD_MODULE_TYPE_N3603:
-                    if (mPreviewWidth == 0 || mPreviewHeight == 0) {
-                        Log.e(TAG, "Preview size is zero");
-                        return;
-                    }
-                    captureImage = Bitmap.createBitmap(mPreviewWidth * 2, mPreviewHeight * 2, Bitmap.Config.ARGB_8888);
-                    captureImage.copyPixelsFromBuffer(makeBuffer(buffer));
-                    break;
-                case ScanConst.ScannerType.DCD_MODULE_TYPE_SE4710:
-                case ScanConst.ScannerType.DCD_MODULE_TYPE_SE4750:
-                    captureImage = BitmapFactory.decodeByteArray(buffer, 0, buffer.length);
-                    if (captureImage == null) {
-                        Log.e(TAG, "capture image is null (byte size: " + buffer.length + ")");
-                        return;
-                    }
-                    break;
-                default: {
-                    Log.e(TAG, "This (" + mScannerType + ") scanner isn't supported on this device.");
+            if (mPreviewWidth == 0 || mPreviewHeight == 0) {
+                captureImage = BitmapFactory.decodeByteArray(buffer, 0, buffer.length);
+                if (captureImage == null) {
+                    Log.e(TAG, "capture image is null (byte size: " + buffer.length + ")");
                     return;
                 }
+            } else {
+                // The captured image is twice the preview size, except on E3140.
+                int scale = (mScannerType == ScanConst.ScannerType.DCD_MODULE_TYPE_E3140) ? 1 : 2;
+                captureImage = Bitmap.createBitmap(mPreviewWidth * scale, mPreviewHeight * scale, Bitmap.Config.ARGB_8888);
+                captureImage.copyPixelsFromBuffer(makeBuffer(buffer));
             }
 
             captureImage.compress(Bitmap.CompressFormat.JPEG, 100, out);
