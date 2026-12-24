@@ -1,4 +1,4 @@
-SDK Sample Apps A15 최신화 내역 
+SDK Sample Apps – Android 15 Gradle Information
 ================================================
 [ButtonSample] - checked
 Android Gradle Plugin (AGP) Version: 8.2.2
